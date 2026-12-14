@@ -1,0 +1,45 @@
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
+
+export async function api(path, options = {}) {
+  const token = localStorage.getItem('sanjivini_token')
+  const headers = new Headers(options.headers || {})
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (!(options.body instanceof FormData) && options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  const r = await fetch(`${API}${path}`, {...options, headers})
+  if (r.status === 401) {
+    localStorage.removeItem('sanjivini_token')
+    window.dispatchEvent(new Event('sanjivini-auth-required'))
+  }
+  if (!r.ok) { let t='Request failed'; try { const j=await r.json(); t=j.detail||JSON.stringify(j) } catch { t=await r.text() || r.statusText }; throw new Error(t) }
+  return r.status === 204 ? null : r.json()
+}
+export const getAuthStatus=()=>api('/auth/status')
+export const login=body=>api('/auth/login',{method:'POST',body:JSON.stringify(body)})
+export const getHealth=()=>api('/health')
+export const getModels=()=>api('/models')
+export const getDashboard=()=>api('/dashboard')
+export const getPatients=(params={})=>api(`/patients?q=${encodeURIComponent(params.q||'')}${params.risk?`&risk=${encodeURIComponent(params.risk)}`:''}`)
+export const searchPatients=(params={})=>api(`/patients/search?${new URLSearchParams(Object.entries(params).filter(([,v])=>v!==undefined&&v!==''))}`)
+export const getPatient=code=>api(`/patients/${encodeURIComponent(code)}`)
+export const getWorkers=(q='',status='')=>api(`/workers?q=${encodeURIComponent(q)}${status?`&status=${encodeURIComponent(status)}`:''}`)
+export const createWorker=body=>api('/workers',{method:'POST',body:JSON.stringify(body)})
+export const updateWorker=(id,body)=>api(`/workers/${id}`,{method:'PATCH',body:JSON.stringify(body)})
+export const getAssignments=(params={})=>api(`/assignments?${new URLSearchParams(Object.entries(params).filter(([,v])=>v!==undefined&&v!==''))}`)
+export const assignPatient=body=>api('/assignments',{method:'POST',body:JSON.stringify(body)})
+export const getReferrals=(status='')=>api(`/referrals${status?`?status=${status}`:''}`)
+export const getAppointments=()=>api('/appointments')
+export const getFollowups=()=>api('/followups')
+export const getFacilities=()=>api('/facilities')
+export const getInventory=()=>api('/inventory')
+export const getInventorySummary=()=>api('/inventory/summary')
+export const inventoryTransaction=body=>api('/inventory/transactions',{method:'POST',body:JSON.stringify(body)})
+export const createInventoryItem=body=>api('/inventory/items',{method:'POST',body:JSON.stringify(body)})
+export const getDiagnostics=(q='')=>api(`/diagnostics?q=${encodeURIComponent(q)}`)
+export const getAlerts=()=>api('/alerts')
+export const getNotifications=(status='')=>api(`/notifications${status?`?status=${status}`:''}`)
+export const updateNotification=(id,status)=>api(`/notifications/${id}?status=${status}`,{method:'PATCH'})
+export const getAuditLogs=()=>api('/audit-logs')
+export const globalSearch=q=>api(`/search?q=${encodeURIComponent(q)}`)
+export const chat=body=>api('/ai/chat',{method:'POST',body:JSON.stringify(body)})
+export async function upload(path,file,patient_code){const fd=new FormData();fd.append('file',file);if(patient_code)fd.append('patient_code',patient_code);return api(path,{method:'POST',body:fd})}
+export const getNearbyFacilities=(lat,lon,required_service='',radius=25)=>api(`/facilities/nearby/grouped?latitude=${lat}&longitude=${lon}&radius_km=${radius}${required_service?`&required_service=${encodeURIComponent(required_service)}`:''}`)
